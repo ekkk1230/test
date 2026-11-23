@@ -17,9 +17,12 @@
         <textarea name="restaurantComment" th:text="${draftComment}"></textarea>
     </label>
     <button type="submit">제출</button>
+
+    <a th:href="@{/restaurants}">목록으로</a>
 </form>
 
 <p th:if="${errorMessage}" th:text="${errorMessage}"></p>
+<p th:text="${reviewCount}"></p>
 <p th:text="${storeName}"></p>
 <p th:text="${restaurantRating}"></p>
 <p th:text="${restaurantComment}"></p>

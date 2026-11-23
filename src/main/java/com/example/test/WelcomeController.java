@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.HashMap;
 import java.util.List;
@@ -100,19 +101,21 @@ public class WelcomeController {
     public String submitBookReviewForm(
             @RequestParam("bookTitle") String bookTitle,
             @RequestParam("comment") String comment,
-            Model model
+            Model model,
+            RedirectAttributes redirectAttributes
     ) {
-        model.addAttribute("draftBookTitle", bookTitle);
 
         if (comment.isBlank()) {
+            model.addAttribute("draftBookTitle", bookTitle);
             model.addAttribute("errorMessage", "감상을 입력해주세요.");
             return "book-review-form";
         }
 
         model.addAttribute("bookTitle", bookTitle);
         model.addAttribute("comment", comment);
+        redirectAttributes.addFlashAttribute("successMessage", "제출이 완료됐어요.");
 
-        return "book-review-form";
+        return "redirect:/books/1";
     }
 
     @GetMapping("/price-form")

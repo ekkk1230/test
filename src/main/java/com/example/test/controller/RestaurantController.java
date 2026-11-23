@@ -1,5 +1,7 @@
 package com.example.test.controller;
 
+import com.example.test.Review;
+import com.example.test.ReviewRepository;
 import com.example.test.domain.Restaurant;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Controller;
@@ -8,12 +10,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 import java.util.Map;
 
 @Controller
 public class RestaurantController {
+    private final ReviewRepository reviewRepository;
+
+    public RestaurantController(ReviewRepository reviewRepository) {
+        this.reviewRepository = reviewRepository;
+    }
+
     Restaurant restaurant1 = new Restaurant("스시로", 198, 3.8, true);
     Restaurant restaurant2 = new Restaurant("위자네", 156, 4.2, true);
     Restaurant restaurant3 = new Restaurant("Mung", 325, 4.9, false);
@@ -23,7 +32,6 @@ public class RestaurantController {
             2, restaurant2,
             3, restaurant3
     );
-
 
     @GetMapping("/restaurants")
     public String restaurant(Model model) {
@@ -47,6 +55,25 @@ public class RestaurantController {
 
         model.addAttribute("id", id);
         model.addAttribute("restaurant", restaurant);
+
+        List<Review> restaurantReviews = reviewRepository.findByRestaurant(restaurant);
+
+        String averageRating;
+
+        if (!restaurantReviews.isEmpty()) {
+            double totalRating = 0.0;
+            for (Review review : restaurantReviews) {
+                totalRating += review.getRating();
+            }
+            averageRating = "후기 평균: " + String.format("%.1f", totalRating / restaurantReviews.size());
+        } else {
+            averageRating = "아직 후기가 없어요.";
+        }
+
+        model.addAttribute("averageRating", averageRating);
+        model.addAttribute("restaurantReviews", restaurantReviews);
+        model.addAttribute("reviewCount", restaurantReviews.size());
+
         return "restaurant-detail";
     }
 
@@ -73,7 +100,8 @@ public class RestaurantController {
             @RequestParam("restaurantRating") String restaurantRating,
             @RequestParam("restaurantComment") String restaurantComment,
             Model model,
-            HttpServletResponse response
+            HttpServletResponse response,
+            RedirectAttributes redirectAttributes
     ) {
         Restaurant restaurant = restaurantMap.get(id);
         if (restaurant == null) {
@@ -112,12 +140,12 @@ public class RestaurantController {
             return "restaurant-review-form";
         }
 
-        model.addAttribute("draftRating", "");
-        model.addAttribute("draftComment", "");
-        model.addAttribute("restaurantRating", doubleRating);
-        model.addAttribute("restaurantComment", restaurantComment);
+        Review review = new Review(restaurant, restaurantComment, doubleRating);
+        reviewRepository.save(review);
 
-        return "restaurant-review-form";
+        redirectAttributes.addAttribute("id", id);
+        redirectAttributes.addFlashAttribute("successMessage", "후기가 등록됐어요.");
+        return "redirect:/restaurants/{id}";
     }
 
 }

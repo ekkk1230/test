@@ -107,8 +107,12 @@ public class VariablePractice {
 //            System.out.println(found.getStoreName());
 //        }
 
-        Review review1 = new Review(restaurant1, "양이 푸짐해졌어요.");
-        Review review2 = new Review(restaurant1, "다음에 또 갈래요.");
+        Review review1 = new Review(restaurant1, "양이 푸짐해졌어요.", 3.1);
+        Review review2 = new Review(restaurant1, "다음에 또 갈래요.", 4.4);
+
+        List<Review> reviews = new ArrayList<>();
+        reviews.add(review1);
+        reviews.add(review2);
 
         System.out.println(review1.describe());
         System.out.println(review2.describe());
@@ -238,5 +242,18 @@ public class VariablePractice {
         LocalDate today = LocalDate.of(2026, 11, 23);
         LocalDate weekStart = LocalDate.of(2026, 11, 16);
         System.out.println(isInWeek(today, weekStart));
+
+        System.out.println("=====================1123=======================");
+        System.out.println("review size: " + reviews.size());
+        for (Review review : reviews) {
+            System.out.println(review.describe());
+        }
+
+        ReviewNotebook reviewNotebook = new ReviewNotebook();
+        reviewNotebook.addReview(review1);
+        reviewNotebook.addReview(review2);
+        reviewNotebook.printReviews();
+
+        reviewNotebook.printAverageRating();
     }
 }
