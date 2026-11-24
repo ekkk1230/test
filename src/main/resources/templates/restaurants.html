@@ -7,11 +7,39 @@
 <body>
 <h1>목록</h1>
 <ul>
-    <li th:each="item : ${entry}">
-        <a th:href="@{/restaurants/{id}(id=${item.key})}"
-           th:text="${item.value.getStoreName()}">맛집 이름</a>
-        <span th:text="${item.value.getRating()}">평점</span>
+    <li th:each="restaurant : ${restaurantRow}">
+        <a th:href="@{/restaurants/{id}(id=${restaurant.id})}"
+           th:text="${restaurant.name}">맛집 이름</a>
+        <button th:data-delete-url="@{/restaurants/{id}/delete(id=${restaurant.id})}" class="del" type="button">삭제</button>
     </li>
 </ul>
+
+<p class="deleteError"></p>
+
+<a th:href="@{/restaurants/new}">등록</a>
+<script>
+    const deleteBtns = document.querySelectorAll('.del');
+    const deleteError = document.querySelector('.deleteError');
+
+    deleteBtns.forEach(btn => btn.addEventListener('click', async() => {
+        try {
+            const response = await fetch(btn.dataset.deleteUrl, {
+                method: "DELETE"
+            });
+
+            if (response.ok && response.redirected) {
+                window.location.assign(response.url);
+                return;
+            }
+
+            deleteError.textContent = "맛집을 삭제하지 못했어요.";
+        } catch (error) {
+            deleteError.textContent = "서버에 연결하지 못했어요.";
+        } finally {
+            btn.disabled = false;
+        }
+    }))
+
+</script>
 </body>
 </html>

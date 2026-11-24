@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+<form th:action="@{/restaurants}" method="post">
+    <input type="hidden" class="hiddenValue" name="id" th:if="${updateRestaurantId != null}" th:value="${updateRestaurantId}">
+    <label>
+        <span>이름</span>
+        <input name="name" th:value="${restaurantName}" class="value">
+    </label>
+
+    <button type="submit">등록</button>
+
+    <p th:if="${errorMessage}" th:text="${errorMessage}"></p>
+</form>
+</body>
+</html>

@@ -17,5 +17,9 @@
         <span th:text="${review.getRating()}"></span>
     </li>
 </ul>
+
+<a th:href="@{/restaurants/{id}/edit(id=${id})}">수정</a>
+<a th:href="@{/restaurants}">목록으로</a>
+
 </body>
 </html>

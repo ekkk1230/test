@@ -508,3 +508,108 @@ return "redirect:/restaurants/{id}";
 - 리뷰: MySQL에서 `HAVING review_count >= 2`처럼 SELECT의 집계 별칭을 사용할 수 있다. 예시에서는 자바 입문만 남으며 후기 수는 2, 평균은 4.5다. SQL 입문은 LEFT JOIN 후에도 남지만 집계 수가 0이라 HAVING에서 제외된다. 실제 DB 실행은 하지 않았다.
 - 문법 복습: `FROM`에서 기준 테이블을 고르고 `JOIN ... ON`으로 관련 행을 연결한다. `WHERE`는 묶기 전 개별 행, `GROUP BY`는 묶는 기준, `HAVING`은 묶은 결과의 조건이다. `SELECT`에서 표시할 열을 정하고 `AS`로 결과 열 이름을 붙인다. `LEFT JOIN`에서 오른쪽에 대응 행이 없으면 오른쪽 열은 `NULL`이 되므로 실제 후기 개수는 `COUNT(book_reviews.id)`처럼 오른쪽의 후기 ID를 센다.
 - 마무리: 오늘 요약은 `261123.md`에 정리했다. 다음 재개 지점은 MySQL 서버 첫 접속과 작성한 쿼리 실행이다. Gradle의 Connector/J는 이후 Spring 연동 단계에서 추가한다.
+
+## 2026-11-24 — MySQL 첫 접속과 집계 실습
+
+- 사용자가 MySQL 설치와 첫 접속을 마쳤다고 보고했다.
+- 다음 실습: 연습용 스키마에 임시 후기 테이블과 예시 세 건을 만든다. 작성했던 `COUNT(*)`와 `AVG(rating)` 쿼리를 실행해 ID 2는 2건·평균 3.75, ID 3은 0건·평균 `NULL`인지 확인한다.
+- 실행 확인: 사용자가 MySQL에서 ID 3의 집계 결과가 0과 `NULL`이라고 확인했다.
+- 다음: 같은 접속에서 임시 맛집 테이블을 만들고 `LEFT JOIN` 결과를 `GROUP BY` 없이 먼저 살펴본다. ID 3의 후기 열이 `NULL`인 행이 남는지 확인한다.
+- 집계 쿼리 리뷰: `LEFT JOIN` 후 `GROUP BY r.id, r.name`으로 맛집별 집계를 만들었다. 현재 테이블에서는 `COUNT(v.restaurant_id)`와 `COUNT(v.id)`가 같은 결과를 낸다. 후기가 없는 맛집에서 후기 쪽 값이 `NULL`이므로 개수는 0, 평균은 `NULL`이다. 작성한 쿼리의 실행 결과는 아직 공유되지 않았다.
+- 실행 확인: `HAVING review_count >= 2`를 적용한 MySQL 결과에서 위자네 한 줄만 남았다. 후기 수는 2, 평균은 `3.75000`이다.
+- 다음: 연습용 스키마에서 일반 테이블에 외래 키를 선언한다. 등록된 맛집 ID로 후기 저장이 성공하고, 없는 ID는 DB가 거부하는지 확인한다.
+- 실행 확인: `restaurant_id = 99`인 후기 INSERT에서 MySQL 오류 1452가 발생했다. `reviews.restaurant_id`가 `restaurants.id`를 참조하는 외래 키가 입력을 거부했다. `SELECT`로 정상 후기 101과 거부된 후기 102의 저장 여부를 확인한다.
+- 외래 키 실습 완료: 실제 조회 결과에서 `101 | 2 | 4.5` 한 행만 확인했다.
+- 다음: `ALTER TABLE`로 후기의 기본 키 `id`에 `AUTO_INCREMENT`를 설정하고, 후기 ID를 생략한 INSERT로 MySQL이 번호를 부여하는지 확인한다.
+- 실행 확인: ID를 생략해 넣은 후기의 ID가 `102`로 부여됐다. 기존 `101`과 새 `102`가 조회됐다.
+- 다음: `reviews`에 `content` 열을 추가하고 `UPDATE ... WHERE id = ...`로 기존 후기의 본문을 채운다. 수정 대상이 아닌 행의 값도 함께 확인한다.
+- 실행 확인: 101번과 102번 후기의 본문을 각각 수정했고, 조회에서 두 문장이 서로 다르게 저장된 것을 확인했다.
+- 다음: 기존 본문을 채운 뒤 `content`에 `NOT NULL`을 적용한다. DB의 `NULL` 제한과 웹 폼의 빈 문자열·공백 검사 차이를 확인한다.
+- 실행 확인: `content`를 `NOT NULL`로 변경했고, `NULL` 본문을 넣었을 때 MySQL 오류 1048을 확인했다.
+- 다음: `CHECK` 제약으로 평점 0.0~5.0 범위를 DB에서도 적용하고 5.1이 거부되는지 확인한다.
+- 실행 확인: `chk_reviews_rating` 제약을 추가했고, 평점 5.1을 넣을 때 오류 3819가 발생했다. 제약은 테이블 데이터가 지켜야 할 규칙이다. `ADD CONSTRAINT` 뒤에는 규칙의 이름을 쓰고 `CHECK (...)` 안에는 검사할 조건을 쓴다.
+
+### SQL 제약 조건 복습 · `ADD CONSTRAINT`와 `CHECK`
+
+**제약 조건(constraint)**은 테이블에 저장되는 값이 지켜야 할 규칙이다. 한 번 테이블에 설정하면, MySQL이 이후 `INSERT`와 `UPDATE`에서 적용한다.
+
+```sql
+ALTER TABLE reviews
+ADD CONSTRAINT chk_reviews_rating
+CHECK (rating BETWEEN 0.0 AND 5.0);
+```
+
+| 코드 | 역할 |
+| --- | --- |
+| `ALTER TABLE reviews` | 이미 있는 `reviews` 테이블의 구조를 바꾼다. |
+| `ADD CONSTRAINT chk_reviews_rating` | `chk_reviews_rating`이라는 이름으로 제약을 추가한다. 이 이름으로 오류 메시지에서 어떤 제약을 어겼는지 찾을 수 있다. |
+| `CHECK (...)` | 괄호 속 조건을 검사하는 제약의 종류다. 조건이 거짓이면 행의 추가나 수정을 거부한다. |
+| `rating BETWEEN 0.0 AND 5.0` | 이 제약이 검사할 조건식이다. `0.0 <= rating AND rating <= 5.0`과 같은 뜻이고 양 끝값을 포함한다. |
+
+예를 들어 평점 `4.5`는 조건이 참이어서 다른 제약도 만족하면 저장된다. `5.1`은 조건이 거짓이어서 실제 실습에서 `ERROR 3819`와 제약 이름 `chk_reviews_rating`이 나왔다. 해당 후기 행은 저장되지 않았다. 기존 후기를 `UPDATE`로 `5.1`로 바꾸는 경우에도 같은 규칙이 적용된다.
+
+`AVG(rating)` 같은 함수는 호출하면 계산 결과를 돌려준다. `CHECK`는 테이블에 설정해 두고, MySQL이 값을 쓰는 시점에 자동으로 적용하는 규칙이다. ‘규칙에 대한 로직’이라고 생각한 부분은 정확히는 **괄호 안의 조건식**이다.
+
+- `FOREIGN KEY`는 후기의 `restaurant_id`가 실제 맛집을 가리키도록 한다. 없는 ID `99`는 오류 1452로 거부됐다.
+- `NOT NULL`은 열에 `NULL`이 들어가지 않도록 한다. 본문에 `NULL`을 넣었을 때 오류 1048이 발생했다. 평점 열에도 이미 `NOT NULL`이 설정돼 있다.
+- `CHECK`는 값의 범위처럼 직접 작성한 조건을 적용한다. 이번에는 평점 `5.1`을 오류 3819로 거부했다.
+- 다음 실습: Spring Boot에 JDBC와 MySQL Connector/J를 추가하고 연습용 DB에 연결한다. 기존 후기 저장소를 교체하기 전에 `JdbcTemplate`로 `SELECT COUNT(*) FROM reviews`를 실행해 MySQL 콘솔과 같은 후기 수가 나오는지 확인한다.
+- 연결 확인: IntelliJ 실행 설정의 MySQL 환경 변수를 두 항목으로 분리한 뒤 `/db-check` 조회가 동작한다고 사용자가 확인했다.
+- 다음: `/db-check/{id}`에서 `@PathVariable`로 받은 맛집 ID를 `JdbcTemplate`의 SQL 자리표시자 `?`에 바인딩하고, 후기 수가 맛집별로 달라지는지 확인한다.
+- 적용 확인: `/db-check/{id}`가 `id`를 쿼리 인자로 전달하고 결과를 `Integer`로 받는다. 사용자가 브라우저 동작을 확인했다. `Integer.class`는 실행 시점에 `JdbcTemplate`에 결과를 어떤 자바 타입으로 읽을지 알려주는 클래스 리터럴이다.
+- 다음 실습: `JdbcTemplate.queryForList()`로 특정 맛집 후기의 본문 한 열을 여러 행 읽어 `List<String>`으로 반환한다. 해당 후기 조회와 빈 목록을 확인한 뒤 여러 열을 `Review`로 읽는 방식으로 이어간다.
+- 실행 확인: `queryForList()`에서 두 후기 본문을 후기 ID순으로 읽고, 사용자가 JSON 문자열 배열로 표시된 결과를 확인했다. 빈 목록 결과는 아직 공유되지 않았다.
+- 다음: 연결 확인용 `ReviewRow`를 만들고 `JdbcTemplate.query()`에 행 변환 함수를 넘겨 `id`, `content`, `rating`을 객체 하나로 묶는다.
+- 중간 리뷰: 제출한 `ReviewRow`와 행 변환 람다는 맞다. 람다는 행마다 `ReviewRow` 하나를 만들고 `query()`는 전체를 `List<ReviewRow>`로 반환한다. 메서드와 지역 변수 타입을 목록으로 맞추고 SQL의 `reivews` 오타를 `reviews`로 수정한다.
+- 수정 확인: `/db-check/{id}/detail`의 반환 타입과 SQL 테이블 이름을 고쳤다. 실행 결과는 아직 공유되지 않았다.
+- 다음 실습: 로컬 확인용 POST에서 `JdbcTemplate.update()`로 후기 한 건을 추가하고, 영향받은 행 수와 기존 상세 조회의 결과를 확인한다. 이후 실제 후기 등록에도 JDBC 저장을 연결한다.
+- 코드 리뷰: 제출한 POST는 맛집 ID, 평점, 본문을 `INSERT`의 자리표시자 순서대로 전달하고 영향받은 행 수를 반환한다. 기존 GET과는 HTTP 메서드로 구분된다. 실행 결과는 아직 공유되지 않았다.
+- 실행 확인: PowerShell에서 맛집 ID 2에 평점 4.0과 본문 `JDBC practice`를 POST했고 `JdbcTemplate.update()`의 결과인 변경 행 수 1을 받았다. 상세 GET에서 새 후기의 ID·본문·평점을 조회하는 확인이 남았다.
+- 조회 확인: 사용자가 본문 조회에서 기존 두 후기와 `JDBC practice`까지 세 건이 보인다고 확인했다. 여러 열을 함께 반환하는 응답은 이번에 공유되지 않았다.
+- 프로젝트 적용: 기존 `ReviewRepository`에 `JdbcTemplate`을 주입하고 저장과 조회를 같은 DB로 전환한다. 컨트롤러의 경로 ID를 SQL에 넘기고, 결과 행을 기존 `Review` 생성자로 변환한다. DB의 맛집 ID가 자바 목록의 ID와 일치하는지 확인한다.
+- 저장소 중간 리뷰: JDBC 주입 및 INSERT는 맞다. 조회에서 `List<ReviewRow>`를 반환하는데 컨트롤러는 `List<Review>`를 기대하므로 기존 `Review` 생성자로 매핑한다. 사용하지 않는 메모리 목록과 확인용 record를 정리한다.
+- 수정 확인: 조회가 각 행을 기존 `Review`로 변환해 `List<Review>`를 반환한다. 저장과 조회 모두 MySQL을 사용한다. 메모리 목록 필드, `ArrayList` import, 조회에서 읽지 않는 `SELECT id`는 정리할 수 있다. `ORDER BY id`는 유지해도 된다. 브라우저 결과는 아직 공유되지 않았다.
+- JDBC 복습: 현재 사용한 형태에서 `queryForObject(..., Integer.class)`는 결과 한 행·한 열을 숫자 하나로 읽고, `queryForList(..., String.class)`는 여러 행의 한 열을 문자열 목록으로 읽는다. `query(..., RowMapper)`는 행마다 원하는 객체를 만들어 목록으로 반환한다. 결과 행 수는 원본 테이블 행 수가 아니라 SQL 실행 결과로 판단한다.
+- 재확인: 후기 저장소에서 미사용 메모리 목록과 `ArrayList` import가 제거됐다. `SELECT id`는 아직 남아 있지만 후기 매핑에는 사용하지 않는다. 실제 후기 폼에서 저장 후 서버를 재시작해 후기가 남는지 확인한다.
+- 다음: MySQL `restaurants`의 ID와 코드의 `restaurantMap` ID를 비교하고, 확인용 GET에서 맛집의 ID와 이름을 읽어 본다. 이후 실제 맛집 목록을 DB 기반으로 바꾼다.
+- 실행 중 확인: 후기 폼의 INSERT가 `reviews_ibfk_1` 외래 키 오류로 거부됐다. 제출 URL의 맛집 ID와 DB의 `restaurants.id`를 대조한다. 제출한 ID와 현재 DB 행은 아직 확인되지 않았다.
+- 실행 확인: 사용자가 외래 키 오류 이후 후기 등록이 정상 동작한다고 보고했다. 다음은 확인용 GET에서 `restaurants`의 `id`와 `name`을 조회해 목록으로 반환하는 실습이다.
+- 목록 전환 리뷰: 컨트롤러가 저장소 결과를 `restaurantList`로 전달하는 연결은 맞다. 현재 `Restaurant`에는 ID가 없고 `key`는 이전 맵 항목에서 쓰던 속성이다. 실습에서 만든 DB 테이블의 `id`, `name`을 목록용 record로 매핑해 링크와 제목에서 읽는다. 목록의 평점은 DB에서 조회하지 않으므로 이번 단계에서는 표시하지 않는다.
+- 목록 수정 확인: `RestaurantRow`에 DB의 ID와 이름을 담고, 모델 속성 `restaurantRow`를 템플릿에서 반복한다. 다음에는 `findById(int id)`로 한 맛집을 조회한다. 0행도 정상 결과인 조회이므로 `query()`의 목록을 `Optional`로 바꿔 연습한다.
+- 개념 보충: `findById`는 직접 이름 붙이는 저장소 메서드다. `query()`의 `List<RestaurantRow>`를 `stream()`으로 순회할 수 있게 하고 `findFirst()`로 `Optional<RestaurantRow>`를 만든다. 호출부의 `Optional.map()`은 값이 있을 때 이름을 꺼내며, `orElse()`는 이름 또는 기본 문구를 반환한다. 이후에도 새 메서드의 역할과 타입을 예제로 확인한 뒤 프로젝트 과제를 진행한다.
+- 실습 리뷰: 사용자가 확인용 컨트롤러에서 SQL 조회와 `findFirst()`를 올바르게 연결했다. 현재는 `Optional<RestaurantRow>`를 반환한다. 이름 또는 실패 문구를 표시하는 과제에는 `map().orElse()`를 적용해 `String`을 반환한다.
+- 상세 DB 연습: `RestaurantRepository.findById()`는 `name`, `viewCount`, `rating`, `status`를 읽어 `Restaurant`를 만든다. `DESCRIBE restaurants`로 현재 구조를 확인한 뒤 누락된 열을 추가하고, 예시 맛집 ID 1~3의 값은 `UPDATE ... WHERE id = ...`로 채운다.
+- 리뷰: 사용자가 DB에서 추가한 열과 값을 조회했다고 확인했다. 코드에서는 후기 GET과 POST가 `findById(id)`를 사용하지만 맛집 상세는 여전히 `restaurantMap.get(id)`를 사용한다. 상세의 조회 한 줄을 바꾸고 기존 404 분기를 유지한다.
+- 완료 확인: 맛집 상세 GET과 후기 GET·POST가 모두 `RestaurantRepository.findById(id)`를 사용한다. 기존 `restaurantMap`은 제거됐으며, 사용자가 변경 후 동작을 확인했다.
+- 학습 방향: 지금 프로젝트의 기능을 `JdbcTemplate`으로 먼저 구현하고, 이후 같은 기능을 Spring Data JPA로 옮겨 비교한다. 다음 실습은 맛집 등록 폼이며, JDBC로 구현한 흐름과 화면 동작을 전환의 기준으로 삼는다.
+- 맛집 등록 첫 실습: 목록의 등록 링크에서 `GET /restaurants/new`로 이동해 이름 입력 폼을 연다. 기존 DB 기본값을 활용할 수 있으므로 첫 화면의 입력은 이름 하나로 시작한다. 이후 POST 검증, 자동 ID 생성, JDBC 저장을 연결한다.
+- 등록 리뷰: 폼과 POST의 `name`이 일치하고 저장소가 `restaurants(name)`에 INSERT한다. 기존 `AUTO_INCREMENT` 실습은 `reviews.id`에 적용했다. `restaurants.id`의 `Extra`를 확인해 필요하면 자동 증가를 추가한다. 성공 POST는 `redirect:/restaurants`로 목록 GET을 다시 요청하게 한다.
+- 실행 확인: `restaurants.id`의 `Extra`가 비어 있었다. 자동 증가 설정 시 `reviews_ibfk_1`이 참조하는 열이라 MySQL 오류 1833이 발생했다. 기존 외래 키 정의를 확인하고 앱을 중지한 상태에서 제약을 잠시 제거한 뒤 열을 변경하고 같은 제약을 복구한다.
+- 등록 확인: 사용자가 스키마 변경 뒤 맛집 등록이 동작한다고 보고했다. POST는 아직 뷰 이름을 직접 반환한다. 다음은 이름이 비었으면 폼에 오류를 보여주고, 정상 등록이면 `redirect:/restaurants`로 목록을 다시 조회하도록 바꾸는 실습이다.
+- 검증 리뷰: 정상 분기의 리다이렉트와 폼 오류 메시지 연결을 확인했다. 현재 `isEmpty()`는 공백만 있는 입력을 허용하므로 `isBlank()`로 바꾼다. 오류 분기의 뷰 이름은 GET과 같은 `restaurant-form`으로 맞춘다.
+- 수정 확인: 등록 POST가 `isBlank()`와 `restaurant-form`을 사용하고 성공하면 목록으로 리다이렉트한다.
+- 다음 실습: 맛집 이름 수정부터 진행한다. 상세에서 `GET /restaurants/{id}/edit`로 이동하고 기존 이름을 `th:value`로 채운다. 다음 단계에서 POST와 `UPDATE ... WHERE id = ?`를 연결한다. 삭제는 후기 외래 키의 처리 방식을 정한 뒤 실습한다.
+- 중간 리뷰: 수정 GET과 모델 전달을 작성했다. 수정 SQL의 테이블 이름은 `restaurants`다. 공용 폼에서는 `th:if`로 등록 입력칸이 사라지고, 등록 POST의 필수 `hiddenValue`가 누락되며, `id`가 메서드 범위에 없다. 수정 후 INSERT까지 실행되는 구조도 분리한다. 기존 등록 흐름을 복구하고 수정 GET·POST를 `/restaurants/{id}/edit`로 연결하는 작은 단계로 나눈다.
+- 공용 폼 후속 리뷰: 선택적 `Integer id`와 숨겨진 입력의 이름이 일치하고 `if`/`else`로 INSERT와 UPDATE를 구분한다. 이름 입력의 `th:if`를 없애고, 검증 실패 시 수정 ID를 모델에 다시 담는다. 수정 GET과 ID가 있는 POST에서는 없는 맛집을 404로 처리한다.
+
+### 공용 등록·수정 폼의 선택 입력 `id`
+
+```java
+@RequestParam(value = "id", required = false) Integer id
+```
+
+| 코드 | 의미 |
+| --- | --- |
+| `@RequestParam` | 브라우저가 폼으로 보낸 요청 파라미터를 읽는다. |
+| `value = "id"` | HTML의 `name="id"`와 맞추는 요청 이름이다. |
+| `required = false` | 요청에 `id` 항목이 없어도 POST 메서드를 호출한다. |
+| `Integer id` | 값을 받는 자바 매개변수다. `"2"`는 정수 `2`로 변환되고, 파라미터를 생략하면 `null`을 받는다. 기본형 `int`는 `null`을 담을 수 없다. |
+
+등록 화면은 `name`만 보내므로 `id == null`이고 `INSERT`한다. 위자네 수정 화면은 숨겨진 입력으로 `id=2`도 보내므로 해당 행을 `UPDATE`한다. `updateRestaurantId`는 Thymeleaf가 숨겨진 입력을 그릴 때 읽는 모델 속성이고, `id`는 브라우저가 그 입력을 제출할 때 쓰는 요청 이름이다. 수정 입력 오류 후에도 `updateRestaurantId`를 모델에 다시 담아야 다음 제출이 계속 수정 요청으로 처리된다.
+- 수정 리뷰: 이름 입력칸을 항상 표시하고 검증 실패 시 `updateRestaurantId`를 복원한다. 수정 GET의 `Integer.valueOf(id)`는 기본형 ID를 포장하므로 존재 확인에 쓸 수 없다. `findById(id)`가 반환한 객체를 검사하고, 수정 요청에 해당하는 POST의 ID도 DB에서 확인해 404로 처리한다.
+- 재확인: 수정 GET에서 `findById(id)`의 결과를 검사하도록 고쳤다. 안내 뷰를 반환하기 전에 실제 HTTP 404 상태를 설정하는 부분과 수정 POST의 존재 확인이 남아 있다. 공용 폼의 수정 ID 복원은 유지된다.
+- 최종 코드 리뷰: 수정 GET과 유효한 이름을 받은 수정 POST의 없는 ID 분기에서 HTTP 404를 설정한다. 삭제 저장소 SQL은 맞지만 삭제 컨트롤러가 호출하지 않고 리다이렉트한다. 템플릿에도 삭제 요청을 보내는 연결이 없다. 후기 외래 키에는 연쇄 삭제 설정이 없다.
+- 마무리: `261124.md`에 MySQL·JDBC·등록·수정 실습, 삭제의 남은 부분과 11월 25일 계획을 정리했다. 내일은 후기 없는 임시 맛집의 삭제 성공부터 확인한다.
+- 삭제 후속 리뷰: 저장소 호출과 목록 버튼의 `fetch(DELETE)`는 연결됐다. 목록의 버튼 URL은 `${id}` 대신 반복 항목의 `${restaurant.id}`를 사용한다. 삭제 성공은 HTTP 204로 알려주고 자바스크립트에서 목록을 다시 열면 DELETE 리다이렉트에서 발생할 수 있는 405를 피할 수 있다. 브라우저에서 실제 삭제는 확인하지 않았다.
+- 삭제 실패 확인: 첨부 로그에서 `reviews_ibfk_1`이 부모 행인 맛집의 삭제를 거부했다. 요청은 DB까지 도달했다. 후기 없는 테스트 맛집의 삭제 성공 여부는 아직 확인되지 않았다.
+- 삭제 리다이렉트 재확인: 목록 버튼은 행의 `restaurant.id`를 사용하고, 정상 삭제 뒤 `RedirectView`의 상태를 `303 See Other`로 지정해 반환한다. `fetch()`는 목록으로 GET을 보내고, `window.location.assign(response.url)`이 현재 화면을 이동한다. 외래 키 예외가 나면 정상 반환까지 도달하지 않는다. 코드로 확인했으며 성공 경로의 브라우저 검증과 외래 키에 막혔을 때의 메시지 처리는 11월 25일에 이어간다. `261124.md`의 삭제 현황과 계획을 갱신했다.
