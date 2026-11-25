@@ -6,11 +6,12 @@
 </head>
 <body>
 <p th:text="${restaurant.getStoreName()}"></p>
-<p th:text="${restaurant.getRating()}"></p>
+<p th:text="${restaurant.getViewCount()}"></p>
+<p th:text="${averageRating}"></p>
+
 <a th:href="@{/restaurants/{id}/reviews/new(id=${id})}">후기 쓰기</a>
-<p th:text="${reviewCount}"></p>
+
 <p th:if="${successMessage}" th:text="${successMessage}"></p>
-<p th:if="${averageRating}" th:text="${averageRating}"></p>
 <ul>
     <li th:each="review : ${restaurantReviews}">
         <span th:text="${review.getContent()}"></span>

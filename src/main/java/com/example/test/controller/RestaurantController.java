@@ -4,15 +4,18 @@ import com.example.test.repository.RestaurantRepository;
 import com.example.test.Review;
 import com.example.test.repository.ReviewRepository;
 import com.example.test.domain.Restaurant;
+import com.example.test.util.WeekDate;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.servlet.view.RedirectView;
 
+import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 
 @Controller
@@ -28,9 +31,48 @@ public class RestaurantController {
         this.reviewRepository = reviewRepository;
     }
 
+    private String notFoundFunc(Model model, HttpServletResponse response) {
+        model.addAttribute("restaurantNotFound", "맛집을 찾지 못했습니다.");
+        response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        return "restaurant-not-found";
+    }
+
     @GetMapping("/restaurants")
-    public String restaurant(Model model) {
-        model.addAttribute("restaurantRow", restaurantRepository.getRestaurantList());
+    public String restaurant(
+            Model model,
+            @RequestParam(value = "sort", required = false) String type
+    ) {
+        LocalDate weekStart = WeekDate.startOfCurrentWeek();
+        LocalDate weekEnd = weekStart.plusWeeks(1);
+
+        List<RestaurantRepository.RestaurantRow> restaurants = restaurantRepository.getRestaurantList(type);
+        List<RestaurantRepository.RestaurantViewRow> restaurantViewRows = restaurantRepository.getRestaurantViewList(weekStart, weekEnd);
+
+        model.addAttribute("selectedSort", "count".equals(type) ? "count" : "date");
+        model.addAttribute("restaurantRow", restaurants);
+        model.addAttribute("restaurantViewRows", restaurantViewRows);
+        model.addAttribute("searchCount", "전체 " + restaurants.size() + " 건");
+        return "restaurants";
+    }
+
+    @GetMapping("/restaurants/search")
+    public String searchRestaurant(
+            @RequestParam("restaurantSearch") String restaurantSearch,
+            Model model,
+            @RequestParam(value = "sort", required = false) String type
+    ) {
+        List<RestaurantRepository.RestaurantRow> row = restaurantRepository.searchRestaurant(restaurantSearch, type);
+        model.addAttribute("searchCount", row.size() + " 건");
+        model.addAttribute("selectedSort", "count".equals(type) ? "count" : "date");
+
+        if (row.isEmpty()) {
+            model.addAttribute("restaurantRow", restaurantRepository.getRestaurantList(type));
+            model.addAttribute("errorMessage", "검색 결과가 없습니다.");
+        } else {
+            model.addAttribute("restaurantRow", row);
+            model.addAttribute("all", "전체보기");
+        }
+
         return "restaurants";
     }
 
@@ -46,11 +88,7 @@ public class RestaurantController {
             Model model
     ) {
         Restaurant restaurant = restaurantRepository.findById(id);
-        if (restaurant == null) {
-            model.addAttribute("restaurantNotFound", "잘못된 접근 방식 입니다");
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            return "restaurant-not-found";
-        }
+        if (restaurant == null) return notFoundFunc(model, response);
 
         String restaurantName = restaurant.getStoreName();
 
@@ -66,22 +104,24 @@ public class RestaurantController {
             HttpServletResponse response,
             Model model
     ) {
-        if (name.isBlank()) {
-            model.addAttribute("errorMessage", "상호명을 입력해주세요.");
-            model.addAttribute("updateRestaurantId", id);
-            return "restaurant-form";
-        }
-
         if (id != null) {
             Restaurant restaurant = restaurantRepository.findById(id);
-            if (restaurant == null) {
-                model.addAttribute("restaurantNotFound", "잘못된 접근 방식 입니다");
-                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                return "restaurant-not-found";
+            if (restaurant == null) return notFoundFunc(model, response);
+
+            if (name.isBlank()) {
+                model.addAttribute("restaurantName", restaurant.getStoreName());
+                model.addAttribute("errorMessage", "상호명을 입력해주세요.");
+                model.addAttribute("updateRestaurantId", id);
+                return "restaurant-form";
             }
 
             restaurantRepository.updateRestaurant(id, name);
         } else {
+            if (name.isBlank()) {
+                model.addAttribute("errorMessage", "상호명을 입력해주세요.");
+                return "restaurant-form";
+            }
+
             restaurantRepository.addRestaurant(name);
         }
 
@@ -89,25 +129,28 @@ public class RestaurantController {
     }
 
     @DeleteMapping("/restaurants/{id}/delete")
-    public ModelAndView resntaurantDelete(
-            @PathVariable("id") int id,
-            Model model,
-            HttpServletResponse response
+    public ResponseEntity<Void> resntaurantDelete(
+            @PathVariable("id") int id
     ) {
-        Restaurant restaurant = restaurantRepository.findById(id);
-        if (restaurant == null) {
-            model.addAttribute("restaurantNotFound", "잘못된 접근 방식 입니다");
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            return new ModelAndView("restaurant-not-found", model.asMap());
+        int deleteCount;
+        try {
+            deleteCount = restaurantRepository.deleteRestaurant(id);
+
+            if (deleteCount == 0) {
+                return ResponseEntity.notFound().build();
+            }
+
+        } catch (DataIntegrityViolationException e) {
+            Throwable cause = e.getMostSpecificCause();
+            if (cause instanceof SQLException sqlException && sqlException.getErrorCode() == 1451) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).build();
+            }
+
+            throw e;
         }
 
-        restaurantRepository.deleteRestaurant(id);
-
-        RedirectView redirect = new RedirectView("/restaurants", true);
-        redirect.setStatusCode(HttpStatus.SEE_OTHER);
-        return new ModelAndView(redirect);
+        return ResponseEntity.noContent().build();
     }
-
 
     @GetMapping("/restaurants/{id}")
     public String restaurantDetail(
@@ -115,13 +158,11 @@ public class RestaurantController {
             Model model,
             HttpServletResponse response
     ) {
+        restaurantRepository.updateViewCount(id);
         Restaurant restaurant = restaurantRepository.findById(id);
-        if (restaurant == null) {
-            System.out.println("===========> null");
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            model.addAttribute("restaurantNotFound", "맛집을 찾지 못했습니다.");
-            return "restaurant-not-found";
-        }
+        if (restaurant == null) return notFoundFunc(model, response);
+
+        restaurantRepository.updateViewTable(id);
 
         model.addAttribute("id", id);
         model.addAttribute("restaurant", restaurant);
@@ -135,9 +176,9 @@ public class RestaurantController {
             for (Review review : restaurantReviews) {
                 totalRating += review.getRating();
             }
-            averageRating = "후기 평균: " + String.format("%.1f", totalRating / restaurantReviews.size());
+            averageRating = "후기 평균: " + String.format("%.1f", totalRating / restaurantReviews.size()) + "점";
         } else {
-            averageRating = "아직 후기가 없어요.";
+            averageRating = "아직 평점이 없어요.";
         }
 
         model.addAttribute("averageRating", averageRating);
@@ -154,11 +195,8 @@ public class RestaurantController {
             HttpServletResponse response
     ) {
         Restaurant restaurant = restaurantRepository.findById(id);
-        if (restaurant == null) {
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            model.addAttribute("restaurantNotFound", "맛집을 찾지 못했습니다.");
-            return "restaurant-not-found";
-        }
+        if (restaurant == null) return notFoundFunc(model, response);
+
         model.addAttribute("id", id);
         model.addAttribute("storeName", restaurant.getStoreName());
         return "/restaurant-review-form";
@@ -174,11 +212,7 @@ public class RestaurantController {
             RedirectAttributes redirectAttributes
     ) {
         Restaurant restaurant = restaurantRepository.findById(id);
-        if (restaurant == null) {
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            model.addAttribute("restaurantNotFound", "맛집을 찾지 못했습니다.");
-            return "restaurant-not-found";
-        }
+        if (restaurant == null) return notFoundFunc(model, response);
 
         model.addAttribute("id", id);
         model.addAttribute("storeName", restaurant.getStoreName());

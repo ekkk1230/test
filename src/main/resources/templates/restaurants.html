@@ -6,20 +6,80 @@
 </head>
 <body>
 <h1>목록</h1>
+<div class="search-field">
+    <input class="search-input" name="restaurantSearch">
+    <button type="button" class="search-button">검색</button>
+
+    <p class="searchError" th:text="${errorMessage}"></p>
+</div>
+
+<p th:text="${searchCount}"></p>
+
+<div>
+    <label>
+        <input type="radio" name="sort" value="date"
+               th:checked="${selectedSort == 'date'}">
+        <span>최신순</span>
+    </label>
+    <label>
+        <input type="radio" name="sort" value="count"
+               th:checked="${selectedSort == 'count'}">
+        <span>인기순</span>
+    </label>
+</div>
+
 <ul>
-    <li th:each="restaurant : ${restaurantRow}">
-        <a th:href="@{/restaurants/{id}(id=${restaurant.id})}"
-           th:text="${restaurant.name}">맛집 이름</a>
-        <button th:data-delete-url="@{/restaurants/{id}/delete(id=${restaurant.id})}" class="del" type="button">삭제</button>
+    <li th:each="item : ${restaurantRow}">
+        <a th:href="@{/restaurants/{id}(id=${item.id})}"
+           th:text="${item.name}"> 이름</a>
+        <button th:data-delete-url="@{/restaurants/{id}/delete(id=${item.id})}" class="del" type="button">삭제</button>
     </li>
 </ul>
 
-<p class="deleteError"></p>
+<p class="listError"></p>
+
+<a th:if="${all}" th:href="@{/restaurants}" th:text="${all}"></a>
 
 <a th:href="@{/restaurants/new}">등록</a>
+
+<ul>
+    <li th:each="rankItem : ${restaurantViewRows}">
+        <a th:href="@{/restaurants/{id}(id=${rankItem.id})}">
+            <span th:text="${rankItem.name()}"></span>
+            <span th:text="${rankItem.viewCount()}"></span>
+        </a>
+    </li>
+</ul>
+
 <script>
+    const searchButton = document.querySelector('.search-button');
+    const searchInput = document.querySelector('.search-input');
+    const searchError = document.querySelector('.searchError');
+
+    searchButton.addEventListener('click', () => {
+        const searchValue = searchInput.value.trim();
+
+        if (searchValue === '') {
+            searchError.textContent = '검색어를 입력해주세요.';
+            return;
+        }
+
+        const params = new URLSearchParams({ restaurantSearch: searchValue });
+        window.location.assign(`/restaurants/search?${params}`);
+    });
+
+    const listError = document.querySelector('.listError');
+
+    const sortRadios = document.querySelectorAll('input[name="sort"]');
+    sortRadios.forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('sort', e.currentTarget.value);
+            window.location.assign(url.toString());
+        });
+    })
+
     const deleteBtns = document.querySelectorAll('.del');
-    const deleteError = document.querySelector('.deleteError');
 
     deleteBtns.forEach(btn => btn.addEventListener('click', async() => {
         try {
@@ -27,14 +87,16 @@
                 method: "DELETE"
             });
 
-            if (response.ok && response.redirected) {
-                window.location.assign(response.url);
+            if (response.status === 204) {
+                window.location.reload();
                 return;
+            } else if (response.status === 404) {
+                listError.textContent = "이미 삭제됐거나 존재하지 않는 맛집입니다.";
+            } else if (response.status === 409) {
+                listError.textContent = "해당 맛집에 후기가 존재합니다.";
             }
-
-            deleteError.textContent = "맛집을 삭제하지 못했어요.";
         } catch (error) {
-            deleteError.textContent = "서버에 연결하지 못했어요.";
+            listError.textContent = "서버에 연결하지 못했어요.";
         } finally {
             btn.disabled = false;
         }
