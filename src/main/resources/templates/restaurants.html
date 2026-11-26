@@ -30,17 +30,31 @@
 
 <ul>
     <li th:each="item : ${restaurantRow}">
-        <a th:href="@{/restaurants/{id}(id=${item.id})}"
-           th:text="${item.name}"> 이름</a>
+        <a th:href="@{/restaurants/{id}(id=${item.id})}">
+            <span th:text="${item.name}"></span>
+        </a>
+
         <button th:data-delete-url="@{/restaurants/{id}/delete(id=${item.id})}" class="del" type="button">삭제</button>
     </li>
 </ul>
+
+<nav th:if="${totalPages != null and totalPages > 1}">
+    <a th:each="pageNumber : ${#numbers.sequence(1, totalPages)}"
+       th:href="${restaurantSearch != null}
+            ? @{/restaurants/search(restaurantSearch=${restaurantSearch}, page=${pageNumber}, sort=${selectedSort})}
+            : @{/restaurants(page=${pageNumber}, sort=${selectedSort})}"
+       th:text="${pageNumber}"
+       th:classappend="${pageNumber == currentPage} ? 'active' : ''"
+    ></a>
+</nav>
 
 <p class="listError"></p>
 
 <a th:if="${all}" th:href="@{/restaurants}" th:text="${all}"></a>
 
 <a th:href="@{/restaurants/new}">등록</a>
+
+<hr/>
 
 <ul>
     <li th:each="rankItem : ${restaurantViewRows}">

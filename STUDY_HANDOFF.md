@@ -2,7 +2,7 @@
 
 이 파일을 집에서 새 Codex 채팅에 첨부하고 아래 문장을 보내면 된다.
 
-> 이 파일은 이전 채팅의 학습 인수인계야. 프로젝트 코드와 학습 기록을 확인하고, **MySQL 첫 접속과 작성한 SQL 실행부터** 이어가 줘. 프로젝트 코드는 내가 직접 작성할게.
+> 이 파일은 이전 채팅의 학습 인수인계야. 프로젝트 코드와 학습 기록을 확인하고, **사진을 고를 때는 미리보기만 뜨고 저장을 눌렀을 때만 파일이 생기는지 확인하는 실습부터** 이어가 줘. 프로젝트 코드는 내가 직접 작성할게.
 
 ## 내가 원하는 학습 방식
 
@@ -10,15 +10,16 @@
 - **개념 설명 → 작은 예제 → 내가 푸는 연습 문제 → 코드와 설명 리뷰 → 이해가 확인되면 프로젝트 적용 과제** 순서로 진행한다. 한 번에 현재 과제에 필요한 개념을 다룬다.
 - 새 개념을 설명하기 전에 `LEARNING_LOG.md`를 참고한다. 예제에서 새 자바 문법이나 타입이 나오면 설명과 짧은 예제, 이해도 확인 질문을 붙인다.
 - 구현은 내가 한다. 막혀서 힌트를 요청하면 막힌 부분을 좁힌 작은 힌트부터 준다. 내가 코드 확인을 요청할 때는 평소에 실행을 마친 상태이므로 소스 중심으로 리뷰한다. 오류가 있다고 하면 해당 흐름부터 확인한다.
-- `LEARNING_LOG.md`에 진행, 이해도, 잘한 점, 보완점, 다음 실습을 함께 적는다. `261119.md`, `261120.md`, `261123.md`는 복습 요약이고 `PROJECT_PLAN.md`는 화면과 구현 순서다.
+- [러닝로그](LEARNING_LOG.md)는 전체 진도와 다음 방향을 기록한다. 질문, 오답, 예제, 이해도와 보완점은 날짜별 로그에 자세히 적는다. [프로젝트 계획](PROJECT_PLAN.md)은 본 프로젝트의 화면과 구현 순서다.
+- 코드 리뷰를 요청할 때마다 별도 요청 없이 러닝로그와 해당 날짜 로그를 함께 갱신한다.
 
 ## 프로젝트와 집에서 열기
 
 가칭 **골목지도**는 내가 등록한 맛집의 공개 지도다. 탐색, 맛집 상세, 후기, 댓글, 후기 좋아요, 주간 조회수 상위 최대 5곳을 목표로 한다. 순위 집계 기간은 한국 시간 월요일 00:00부터 다음 월요일 00:00 직전까지로 정했다.
 
 1. 집 PC에 같은 프로젝트 소스와 이 파일을 가져온다. Git으로 옮긴다면 현재 코드와 문서가 들어 있는 커밋을 사용한다. 이 파일에는 소스 자체가 포함되어 있지 않다.
-2. IntelliJ에서 `build.gradle`이 있는 폴더를 열고 JDK 21을 지정한다. 앱은 Spring Boot 4.1.2, Gradle Groovy, Spring MVC, Thymeleaf, YAML 구성이다. 현재 데이터는 메모리에 있고 MySQL이나 지도 API 설정은 뒤 단계다.
-3. `TestApplication.main()`을 실행한다. PowerShell이 JDK를 잡고 있다면 프로젝트 루트에서 `./gradlew.bat bootRun`도 가능하다. `Started TestApplication`을 확인하고 `http://localhost:8080/restaurants`에 접속한다.
+2. IntelliJ에서 `build.gradle`이 있는 폴더를 열고 JDK 21을 지정한다. 현재 학습 앱은 Spring MVC, Thymeleaf, JdbcTemplate과 로컬 MySQL을 사용한다. `application.yaml`의 스키마인 `alley_map_practice`를 준비하고 실행 환경에 `MYSQL_USERNAME`과 `MYSQL_PASSWORD`를 지정한다.
+3. `TestApplication.main()`을 실행한다. PowerShell이 JDK를 잡고 있다면 프로젝트 루트에서 `./gradlew.bat bootRun`도 가능하다. `Started TestApplication`을 확인하고 `http://localhost:8081/restaurants`에 접속한다.
 4. 콘솔 한글이 깨지면 IntelliJ의 콘솔 기본 인코딩이 UTF-8인지 확인한다. 이전 PC에서는 Gradle 설정의 빌드 및 실행을 IntelliJ IDEA로 바꾼 뒤 콘솔 한글을 정상 출력했다. 테스트 실행 설정은 일반 `main()` 실행과 별개다.
 
 ## 지금까지 배운 내용
@@ -34,18 +35,16 @@
 | 파일 또는 화면 | 현재 역할 |
 | --- | --- |
 | `src/main/java/com/example/test/VariablePractice.java` | 자바 콘솔 실습을 모아 둔 곳 |
-| `src/main/java/com/example/test/WelcomeController.java` | 메뉴·책 상세, 책 감상 폼 등 독립 연습 |
+| `src/main/java/com/example/test/WelcomeController.java` | 메뉴·책 상세, 책 감상 폼, 사진 업로드 등 독립 연습 |
 | `src/main/java/com/example/test/controller/RestaurantController.java` | 맛집 목록과 상세 조회, 후기 폼 GET/POST |
 | `src/main/java/com/example/test/domain/Restaurant.java` | 맛집 객체, 이름·평점 등 필드와 동작 |
 | `src/main/resources/templates/` | 목록, 상세, 404 안내, 후기 폼 HTML |
 
-- `/restaurants`에는 예시 맛집 세 곳이 있다. `entrySet()`에서 각 행의 `item.key`로 ID와 링크를 만들고 `item.value`에서 `Restaurant`의 이름과 평점을 읽는다. 링크를 누르면 새 GET 요청이 가고 상세 메서드가 `@PathVariable`로 ID를 받는다.
-- `/restaurants/2`는 위자네 상세, `/restaurants/99`는 404 안내, `/restaurants/2/reviews/new`는 후기 입력 폼이다. 정상 제출 시 후기를 메모리에 저장하고 해당 상세로 이동한다. 상세 GET에서 후기 목록과 개수·평균을 표시한다.
+- `/restaurants`는 MySQL 목록을 페이징하고 최신순·인기순으로 정렬한다. 검색 결과에서 검색어, 정렬값, 페이지 번호가 유지되는 것을 확인했다. 주간 랭킹은 조회 기록에서 상위 세 곳을 집계한다.
+- 맛집 상세는 DB에 누적 조회수와 조회 기록을 저장하고, 후기 목록과 평균을 표시한다. `/photo-practice`는 별도 연습 폼으로, 브라우저 미리보기와 로컬 저장을 실습한다.
 
 ## 다음 채팅에서 시작할 지점
 
-검증 실패 시 `draftRating`과 `draftComment`로 입력을 복원한다. 성공하면 평점과 본문을 `ReviewRepository`의 메모리 목록에 저장하고, 리다이렉트한 상세에서 후기와 완료 메시지를 보여준다. 컨트롤러의 생성자 주입은 소스로 확인했다. SQL의 `WHERE`, `LEFT JOIN`, `GROUP BY`, `HAVING`은 쿼리 작성과 결과 예측으로 연습했다.
-
-1. **MySQL 첫 접속** · 사용할 서버가 있는지 확인한다. 필요하면 집 Windows PC에 MySQL Community Server를 설치한다.
-2. **SQL 실행** · 연습용 스키마에서 예시 데이터를 만들고 기존 `WHERE`, 집계, `LEFT JOIN` 쿼리를 실행한다. 예상 결과는 `261123.md`를 참고한다.
-3. **이후 계획** · Gradle에 Connector/J를 추가하고 Spring을 MySQL에 연결해 후기를 저장한다. 이후 로그인·댓글·좋아요, 지도 API, 날짜별 조회 기록과 주간 순위를 진행한다.
+1. **사진 연습 확인** · `/photo-practice`에서 선택만 했을 때는 미리보기만 뜨고, 저장하면 `uploads`에 파일 한 개가 생기는지 본다. 그 뒤 새로고침해도 추가 파일이 없어야 한다.
+2. **맛집 등록에 적용** · 상호명과 사진을 함께 받고, 파일의 저장 이름을 DB에 맛집과 연결한다. 이어서 상세 화면에서 사진을 보여준다.
+3. **이후 계획** · 회원가입 → 로그인·로그아웃과 내 글 권한 → 회원 탈퇴 순서로 연습한다. 자세한 질문과 예제는 [11월 26일 로그](261126.md)에서 복습한다.

@@ -17,7 +17,7 @@ public class RestaurantRepository {
     public record RestaurantRow(int id, String name) {}
     public record RestaurantViewRow(int id, String name, int viewCount) {}
 
-    public List<RestaurantRow> getRestaurantList(String sortType) {
+    public List<RestaurantRow> getRestaurantList(String sortType, int pageSize, int offset) {
         String sql;
         if ("count".equals(sortType)) {
             sql = "SELECT id, name FROM restaurants ORDER BY viewCount DESC, id ASC";
@@ -26,14 +26,30 @@ public class RestaurantRepository {
         }
 
         List<RestaurantRow> restaurantRow = jdbcTemplate.query(
-                sql,
+                sql + " LIMIT ? OFFSET ?",
                 (rs, rowNum) -> new RestaurantRow(
                         rs.getInt("id"),
                         rs.getString("name")
-                )
+                ),
+                pageSize, offset
         );
 
         return restaurantRow;
+    }
+
+    public Integer countRestaurants() {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM restaurants",
+                Integer.class
+        );
+    };
+
+    public Integer countRestaurantsByName(String value) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM restaurants WHERE name LIKE ?",
+                Integer.class,
+                "%" + value + "%"
+        );
     }
 
     public List<RestaurantViewRow> getRestaurantViewList(LocalDate weekStart, LocalDate weekEnd) {
@@ -107,22 +123,23 @@ public class RestaurantRepository {
         );
     }
 
-    public List<RestaurantRow> searchRestaurant(String value, String sortType) {
+    public List<RestaurantRow> searchRestaurant(String value, String sortType, int pageSize, int offset) {
         String sql;
 
         if ("count".equals(sortType)) {
-            sql = "SELECT id, name FROM restaurants WHERE name LIKE ? ORDER BY viewCount";
+            // 조회수가 같은 맛집끼리만 ID가 작은 순서로
+            sql = "SELECT id, name FROM restaurants WHERE name LIKE ? ORDER BY viewCount DESC, id ASC";
         } else {
-            sql = "SELECT id, name FROM restaurants WHERE name LIKE ? ORDER BY created_at";
+            sql = "SELECT id, name FROM restaurants WHERE name LIKE ? ORDER BY created_at DESC, id DESC";
         }
 
         return jdbcTemplate.query(
-                sql,
+                sql + " LIMIT ? OFFSET ?",
                 (rs, rowNum) -> new RestaurantRow(
                         rs.getInt("id"),
                         rs.getString("name")
                 ),
-                "%" + value + "%"
+                "%" + value + "%", pageSize, offset
         );
     }
 }

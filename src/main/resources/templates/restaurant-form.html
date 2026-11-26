@@ -5,16 +5,78 @@
     <title>Title</title>
 </head>
 <body>
-<form th:action="@{/restaurants}" method="post">
+<form th:action="@{/restaurants}" enctype="multipart/form-data" method="post">
     <input type="hidden" class="hiddenValue" name="id" th:if="${updateRestaurantId != null}" th:value="${updateRestaurantId}">
     <label>
         <span>이름</span>
         <input name="name" th:value="${restaurantName}" class="value">
     </label>
 
+    <label>
+        <span>첨부파일</span>
+        <input name="photo" type="file" accept="image/*" multiple>
+    </label>
+
+    <div class="preview-wrap"></div>
+
     <button type="submit">등록</button>
 
     <p th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <p class="errorText"></p>
+
+    <script>
+        const previewWrap = document.querySelector('.preview-wrap');
+        const photoInput = document.querySelector('input[name="photo"]');
+        const errorText = document.querySelector('.errorText');
+
+        const maxPhotoLength = 10;
+        const maxPhotoSize = 10;
+        const totalPhotoMaxSize = maxPhotoSize * 1024 * 1024;
+
+        photoInput.addEventListener('change', () => {
+            const fileList = new DataTransfer();
+
+            errorText.innerHTML = '';
+            previewWrap.innerHTML = '';
+
+            if (photoInput.files.length > totalPhotoMaxSize) {
+                photoInput.value = '';
+                errorText.innerHTML = `최대 첨부파일 갯수는 ${maxPhotoLength}개 이하 입니다.`;
+                return;
+            }
+
+            for (const file of photoInput.files) {
+                if (file.size > totalPhotoMaxSize) {
+                    photoInput.value = '';
+                    errorText.innerHTML = `각 파일의 최대 용량은 ${maxPhotoSize}MB 입니다.`;
+                    return;
+                }
+            }
+
+            for (const file of photoInput.files) {
+                const fileItem = document.createElement('div');
+                fileItem.style.maxWidth = '240px';
+                const removeButton = document.createElement('button');
+                removeButton.innerHTML = '삭제';
+                removeButton.setAttribute('type', 'button');
+                const img = document.createElement('img');
+                img.style.width = '100%';
+
+                const url = URL.createObjectURL(file);
+                img.src = url;
+                fileItem.append(removeButton);
+                fileItem.append(img);
+                previewWrap.append(fileItem);
+                fileList.push(file);
+                console.log(fileList)
+
+                removeButton.addEventListener('click', () => {
+                    URL.revokeObjectURL(url);
+                    fileItem.remove();
+                })
+            }
+        })
+    </script>
 </form>
 </body>
 </html>

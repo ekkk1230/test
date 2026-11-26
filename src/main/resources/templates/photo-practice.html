@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+<form th:action="@{/photo-practice}" method="post" enctype="multipart/form-data">
+    <label>
+        사진 선택
+        <input type="file" name="photo" accept="image/*" required multiple>
+    </label>
+    <button type="submit">저장</button>
+</form>
+
+<p class="errorText"></p>
+
+<div id="photoPreviews"></div>
+
+<script>
+    const photoInput = document.querySelector('input[name="photo"]');
+    const errorText = document.querySelector('.errorText');
+    const previews = document.querySelector('#photoPreviews');
+
+    const maxPhotoLength = 10;
+    const maxPhotoSize = 10 * 1024 * 1024;
+
+    photoInput.addEventListener("change", () => {
+        errorText.innerHTML = '';
+        previews.innerHTML = '';
+
+        if (photoInput.files.length > maxPhotoLength) {
+            photoInput.value = '';
+            errorText.innerHTML = '최대 갯수는 ' + maxPhotoLength + '개까지 입니다.';
+            return;
+        }
+
+        for (const file of photoInput.files) {
+            if (file.size > maxPhotoSize) {
+                photoInput.value = '';
+                errorText.innerHTML = '사진 한 장의 최대 용량은 ' + maxPhotoSize + '입니다.';
+                return;
+            }
+        }
+
+        for (const file of photoInput.files) {
+            const url = file ? URL.createObjectURL(file) : undefined;
+            const imgWrap = document.createElement('div');
+            const imgEl = document.createElement('img');
+            const imgRemove = document.createElement('button');
+
+            imgRemove.classList.add('imgRemove');
+            imgRemove.textContent = '삭제';
+            imgEl.src = url;
+            imgEl.style.width = '100%';
+            imgWrap.style.maxWidth = '240px';
+            imgWrap.classList.add('img-wrap');
+            imgWrap.append(imgEl);
+            imgWrap.append(imgRemove);
+
+            imgRemove.addEventListener('click', () => {
+                URL.revokeObjectURL(url);
+                imgWrap.remove()
+            });
+
+            previews.append(imgWrap);
+        }
+    })
+
+</script>
+</body>
+</html>

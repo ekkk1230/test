@@ -3,15 +3,18 @@ package com.example.test;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 
 @Controller
 public class WelcomeController {
@@ -148,5 +151,32 @@ public class WelcomeController {
         }
 
         return "price-form";
+    }
+
+    @GetMapping("/photo-practice")
+    public String showPhotoPractice() {
+        return "photo-practice";
+    }
+
+    @PostMapping("/photo-practice")
+    public String submitPhoto(
+            @RequestParam("photo") List<MultipartFile> photos
+    ) throws IOException {
+        Path uploadDir = Path.of("uploads").toAbsolutePath();
+        Files.createDirectories(uploadDir);
+
+        for (MultipartFile file : photos) {
+            if (file.isEmpty()) {
+                continue;
+            }
+
+            String ext = StringUtils.getFilenameExtension(file.getOriginalFilename());
+            String savedName = UUID.randomUUID() + "." + ext;
+
+            Path destination = uploadDir.resolve(savedName);
+            file.transferTo(destination);
+        }
+
+        return "redirect:/photo-practice";
     }
 }

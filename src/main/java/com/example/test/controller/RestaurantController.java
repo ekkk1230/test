@@ -4,6 +4,7 @@ import com.example.test.repository.RestaurantRepository;
 import com.example.test.Review;
 import com.example.test.repository.ReviewRepository;
 import com.example.test.domain.Restaurant;
+import com.example.test.service.RestaurantService;
 import com.example.test.util.WeekDate;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,23 +12,35 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 @Controller
 public class RestaurantController {
     private final RestaurantRepository restaurantRepository;
+    private final RestaurantService restaurantService;
+
     private final ReviewRepository reviewRepository;
 
     public RestaurantController(
         RestaurantRepository restaurantRepository,
+        RestaurantService restaurantService,
+
         ReviewRepository reviewRepository
     ) {
         this.restaurantRepository = restaurantRepository;
+        this.restaurantService = restaurantService;
+
         this.reviewRepository = reviewRepository;
     }
 
@@ -37,21 +50,51 @@ public class RestaurantController {
         return "restaurant-not-found";
     }
 
+    private void savePhoto(
+            List<MultipartFile> photos
+    ) throws IOException {
+        Path uploadDir = Path.of("uploads").toAbsolutePath();
+        Files.createDirectories(uploadDir);
+
+        for (MultipartFile file : photos) {
+            if (file.isEmpty()) {
+                continue;
+            }
+
+            String ext = StringUtils.getFilenameExtension(file.getOriginalFilename());
+            String savedName = UUID.randomUUID() + "." + ext;
+
+            Path destination = uploadDir.resolve(savedName);
+            file.transferTo(destination);
+        }
+    }
+
     @GetMapping("/restaurants")
     public String restaurant(
             Model model,
-            @RequestParam(value = "sort", required = false) String type
+            @RequestParam(value = "sort", required = false) String type,
+            @RequestParam(value = "page", defaultValue = "1") int page
     ) {
+        int pageSize = 3;
+        int totalCount = restaurantRepository.countRestaurants();
+        int totalPages = (int) Math.ceil((double) totalCount / pageSize);
+
+        int currentPage = Math.min(Math.max(1, page), Math.max(1, totalPages));
+        int offset = (currentPage - 1) * pageSize;
+
         LocalDate weekStart = WeekDate.startOfCurrentWeek();
         LocalDate weekEnd = weekStart.plusWeeks(1);
-
-        List<RestaurantRepository.RestaurantRow> restaurants = restaurantRepository.getRestaurantList(type);
         List<RestaurantRepository.RestaurantViewRow> restaurantViewRows = restaurantRepository.getRestaurantViewList(weekStart, weekEnd);
+
+        List<RestaurantRepository.RestaurantRow> restaurants = restaurantRepository.getRestaurantList(type, pageSize, offset);
+
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("totalPages", totalPages);
 
         model.addAttribute("selectedSort", "count".equals(type) ? "count" : "date");
         model.addAttribute("restaurantRow", restaurants);
         model.addAttribute("restaurantViewRows", restaurantViewRows);
-        model.addAttribute("searchCount", "전체 " + restaurants.size() + " 건");
+        model.addAttribute("searchCount", "전체 " + totalCount + " 건");
         return "restaurants";
     }
 
@@ -59,18 +102,35 @@ public class RestaurantController {
     public String searchRestaurant(
             @RequestParam("restaurantSearch") String restaurantSearch,
             Model model,
-            @RequestParam(value = "sort", required = false) String type
+            @RequestParam(value = "sort", required = false) String type,
+            @RequestParam(value = "page", defaultValue = "1") int page
     ) {
-        List<RestaurantRepository.RestaurantRow> row = restaurantRepository.searchRestaurant(restaurantSearch, type);
-        model.addAttribute("searchCount", row.size() + " 건");
+        int pageSize = 3;
+        int searchCount = restaurantRepository.countRestaurantsByName(restaurantSearch);
+        int totalPages = (int) Math.ceil((double) searchCount / pageSize);
+
+        int currentPage = Math.min(Math.max(1, page), Math.max(1, totalPages));
+        int offset = (currentPage - 1) * pageSize;
+
+        List<RestaurantRepository.RestaurantRow> row = restaurantRepository.searchRestaurant(restaurantSearch, type, pageSize, offset);
+
+        model.addAttribute("searchCount", searchCount + " 건");
         model.addAttribute("selectedSort", "count".equals(type) ? "count" : "date");
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("restaurantSearch", restaurantSearch);
+
+        LocalDate weekStart = WeekDate.startOfCurrentWeek();
+        LocalDate weekEnd = weekStart.plusWeeks(1);
+        List<RestaurantRepository.RestaurantViewRow> restaurantViewRows = restaurantRepository.getRestaurantViewList(weekStart, weekEnd);
+
+        model.addAttribute("restaurantViewRows", restaurantViewRows);
+        model.addAttribute("all", "전체보기");
 
         if (row.isEmpty()) {
-            model.addAttribute("restaurantRow", restaurantRepository.getRestaurantList(type));
             model.addAttribute("errorMessage", "검색 결과가 없습니다.");
         } else {
             model.addAttribute("restaurantRow", row);
-            model.addAttribute("all", "전체보기");
         }
 
         return "restaurants";
@@ -100,10 +160,11 @@ public class RestaurantController {
     @PostMapping("/restaurants")
     public String submitRestaurant(
             @RequestParam("name") String name,
+            @RequestParam(value = "photo", required = false) List<MultipartFile> photos,
             @RequestParam(value = "id", required = false) Integer id,
             HttpServletResponse response,
             Model model
-    ) {
+    ) throws IOException {
         if (id != null) {
             Restaurant restaurant = restaurantRepository.findById(id);
             if (restaurant == null) return notFoundFunc(model, response);
@@ -115,6 +176,7 @@ public class RestaurantController {
                 return "restaurant-form";
             }
 
+            if (photos != null && !photos.isEmpty()) savePhoto(photos);
             restaurantRepository.updateRestaurant(id, name);
         } else {
             if (name.isBlank()) {
@@ -122,6 +184,7 @@ public class RestaurantController {
                 return "restaurant-form";
             }
 
+            if (photos != null && !photos.isEmpty()) savePhoto(photos);
             restaurantRepository.addRestaurant(name);
         }
 
@@ -158,11 +221,9 @@ public class RestaurantController {
             Model model,
             HttpServletResponse response
     ) {
-        restaurantRepository.updateViewCount(id);
-        Restaurant restaurant = restaurantRepository.findById(id);
-        if (restaurant == null) return notFoundFunc(model, response);
 
-        restaurantRepository.updateViewTable(id);
+        Restaurant restaurant = restaurantService.recordRestaurantView(id);
+        if (restaurant == null) return notFoundFunc(model, response);
 
         model.addAttribute("id", id);
         model.addAttribute("restaurant", restaurant);
