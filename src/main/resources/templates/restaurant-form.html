@@ -39,7 +39,7 @@
             errorText.innerHTML = '';
             previewWrap.innerHTML = '';
 
-            if (photoInput.files.length > totalPhotoMaxSize) {
+            if (photoInput.files.length > maxPhotoLength) {
                 photoInput.value = '';
                 errorText.innerHTML = `최대 첨부파일 갯수는 ${maxPhotoLength}개 이하 입니다.`;
                 return;
@@ -67,7 +67,7 @@
                 fileItem.append(removeButton);
                 fileItem.append(img);
                 previewWrap.append(fileItem);
-                fileList.push(file);
+                fileList.items.add(file);
                 console.log(fileList)
 
                 removeButton.addEventListener('click', () => {

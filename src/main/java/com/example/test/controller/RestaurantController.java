@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,12 +51,13 @@ public class RestaurantController {
         return "restaurant-not-found";
     }
 
-    private void savePhoto(
+    private List<String> savePhoto(
             List<MultipartFile> photos
     ) throws IOException {
         Path uploadDir = Path.of("uploads").toAbsolutePath();
         Files.createDirectories(uploadDir);
 
+        List<String> fileNames = new ArrayList<>();
         for (MultipartFile file : photos) {
             if (file.isEmpty()) {
                 continue;
@@ -66,7 +68,10 @@ public class RestaurantController {
 
             Path destination = uploadDir.resolve(savedName);
             file.transferTo(destination);
+            fileNames.add(savedName);
         }
+
+        return fileNames;
     }
 
     @GetMapping("/restaurants")
@@ -165,6 +170,7 @@ public class RestaurantController {
             HttpServletResponse response,
             Model model
     ) throws IOException {
+        List<String> fileNames = new ArrayList<>();
         if (id != null) {
             Restaurant restaurant = restaurantRepository.findById(id);
             if (restaurant == null) return notFoundFunc(model, response);
@@ -176,7 +182,9 @@ public class RestaurantController {
                 return "restaurant-form";
             }
 
-            if (photos != null && !photos.isEmpty()) savePhoto(photos);
+            if (photos != null && !photos.isEmpty()) {
+                fileNames = savePhoto(photos);
+            }
             restaurantRepository.updateRestaurant(id, name);
         } else {
             if (name.isBlank()) {
@@ -184,12 +192,22 @@ public class RestaurantController {
                 return "restaurant-form";
             }
 
-            if (photos != null && !photos.isEmpty()) savePhoto(photos);
+            if (photos != null && !photos.isEmpty()) {
+                fileNames = savePhoto(photos);
+            }
             restaurantRepository.addRestaurant(name);
         }
 
         return "redirect:/restaurants";
     }
+
+    /*
+    *
+* savePhoto()가 파일 이름을 List<String>으로 반환하는 건 맞아. 등록·수정에서 저장소를 호출하는 부분은 두 곳을 고쳐야 해.
+1. 수정에서는 updateRestaurant(id, name)을 호출해. 지금 호출은 updateRestaurant(name, fileNames)인데, 저장소의 메서드는 기존 맛집 ID와 새 이름을 받아. 사진을 맛집에 연결하는 SQL은 이후에 별도로 붙이면 돼. [수정 호출 (line 188)](C:/Users/ek103/dev/test3/src/main/java/com/example/test/controller/RestaurantController.java:188)
+2. 새 맛집 등록에는 요청에서 받은 id를 넘기면 안 돼. 등록은 id == null일 때 들어가는 분기야. 그 값을 int 매개변수에 넘기면 오류가 나. addRestaurant(String name)이 MySQL이 만든 ID를 int로 반환하도록 바꾼 뒤, 컨트롤러에서 int restaurantId = restaurantRepository.addRestaurant(name);으로 받아 봐. [등록 호출 (line 198)](C:/Users/ek103/dev/test3/src/main/java/com/example/test/controller/RestaurantController.java:198)
+
+    * */
 
     @DeleteMapping("/restaurants/{id}/delete")
     public ResponseEntity<Void> resntaurantDelete(

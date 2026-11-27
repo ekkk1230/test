@@ -73,8 +73,8 @@ public class RestaurantRepository {
         );
     }
 
-    public void addRestaurant(String name) {
-        jdbcTemplate.update(
+    public int addRestaurant(String name) {
+        return jdbcTemplate.update(
                 "INSERT INTO restaurants(name) VALUES (?)",
                 name
         );
